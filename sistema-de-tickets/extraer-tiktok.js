@@ -54,7 +54,8 @@
     esperados += p.total_sku_count || (p.skus || []).length;
     if ((p.skus || []).length < (p.total_sku_count || 0)) incompletos.push(`${p.product_name.slice(0, 40)} (${(p.skus || []).length}/${p.total_sku_count})`);
     const props = p.sale_properties || [];
-    const colorProp = props.find(x => /color/i.test(x.name));
+    // La variante de foto suele llamarse Color, pero algunos productos usan otro nombre (p. ej. Katrinas: Animado / No animado)
+    const colorProp = props.find(x => /color/i.test(x.name)) || props.find(x => !/talla|size|altura|height/i.test(x.name));
     const seen = {};
     const colors = colorProp ? colorProp.values.map(v => { let n = v.name.trim() || 'Único'; seen[n] = (seen[n] || 0) + 1; if (seen[n] > 1) n += ' ' + seen[n]; return [n, (v.image?.uri || p.image?.uri || ''), String(v.id)]; }) : [['Único', (p.image?.uri || ''), '']];
     const cIdx = Object.fromEntries(colors.map((c, i) => [c[2], i]));
@@ -64,7 +65,7 @@
       // Stock físico en la bodega de Davenport (= columna "Total in-stock quantity in Shop location Davenport" del Excel), no "Available quantity"
       const stock = (s.quantities || []).filter(q => /davenport/i.test(q.warehouse?.name || '')).reduce((a, q) => a + (q.total_quantity || 0), 0);
       const alt = g(/altura|height/i);
-      const cv = (s.properties || []).find(x => /color/i.test(x.name));
+      const cv = colorProp && (s.properties || []).find(x => x.name === colorProp.name);
       return [s.id, colorProp && cv ? (cIdx[String(cv.value_id)] ?? 0) : 0, g(/talla|size/i), alt ? alturaDe(alt) || alt : altP, stock];
     });
     out.push([p.product_id, modeloDe(p.product_name), p.product_name.slice(0, 90), tipoDe(p), altP, colors.map(c => [c[0], c[1]]), skus]);
