@@ -1,23 +1,37 @@
 // Se ejecuta en una pestaña de TikTok Seller Center (seller-us.tiktok.com) con la sesión iniciada.
-// Devuelve el catálogo compacto como texto JSON para pegarlo en sincronizar.html.
+// Devuelve el catálogo compacto como texto JSON para sincronizar.html.
+// IMPORTANTE: esta es la ÚNICA copia del código. La tarea diaria la descarga de GitHub Pages;
+// no se debe pegar una copia del código en otro lado (así fue como se perdieron las tallas).
+// Si TikTok no entrega todas las tallas de un producto, el script se detiene con error
+// y no se sincroniza nada: es mejor no actualizar que guardar el inventario incompleto.
 (async () => {
+  const H = { headers: { 'X-Tt-Oec-Region': 'US' } };
+  const pedir = async (url, intentos = 3) => {
+    for (let n = 1; ; n++) {
+      try {
+        const j = await (await fetch(url, H)).json();
+        if (j.code === 0) return j;
+        if (n >= intentos) throw new Error('TikTok respondió: ' + j.message);
+      } catch (e) { if (n >= intentos) throw e; }
+      await new Promise(r => setTimeout(r, 1500 * n));
+    }
+  };
   const BASE = '/api/v1/product/local/products/list?locale=en&language=en&aid=4068&app_name=i18n_ecom_shop&device_platform=web&profile=1&tab_id=1&page_size=100&sku_number=500&is_need_target_stock=true&same_product_page_size=3&product_sort_fields=3&product_sort_types=0&page_number=';
   let all = [], page = 1, total = 1;
   while (all.length < total && page < 20) {
-    const j = await (await fetch(BASE + page, { headers: { 'X-Tt-Oec-Region': 'US' } })).json();
-    if (j.code !== 0) throw new Error('TikTok respondió: ' + j.message);
+    const j = await pedir(BASE + page);
     total = j.data.total_product_count; all = all.concat(j.data.products || []); page++;
     if (!(j.data.products || []).length) break;
   }
-  // Desde nov 2026 la lista de productos trae solo 1 SKU por producto: se piden todas las tallas/colores aparte
+  if (all.length < total) throw new Error(`TikTok entregó ${all.length} de ${total} productos`);
+  // La lista de productos trae solo 1 SKU (1 talla) por producto: todas las tallas/colores se piden aparte
   const SKUS = '/api/v1/product/local/product/skus/list?locale=en&language=en&aid=4068&app_name=i18n_ecom_shop&device_platform=web&tab_id=2&is_online_version=true&need_dt_warehouse=false&sku_fetch_condition=2&is_need_target_stock=true&product_id=';
   const faltan = all.filter(p => (p.skus || []).length < (p.total_sku_count || 0));
   let k = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (k < faltan.length) {
       const p = faltan[k++];
-      const j = await (await fetch(SKUS + p.product_id + '&oec_seller_id=' + p.seller_id + '&seller_id=' + p.seller_id, { headers: { 'X-Tt-Oec-Region': 'US' } })).json();
-      if (j.code !== 0) throw new Error('TikTok respondió (SKUs de ' + p.product_id + '): ' + j.message);
+      const j = await pedir(SKUS + p.product_id + '&oec_seller_id=' + p.seller_id + '&seller_id=' + p.seller_id);
       const s = Array.isArray(j.data) ? j.data : (j.data?.skus || []);
       if (s.length) p.skus = s;
     }
@@ -33,9 +47,12 @@
     if (s.split(' ').length > 3) s = s.split(' ')[0];
     return s.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
   };
-  const out = [];
+  const out = [], incompletos = [];
+  let esperados = 0;
   for (const p of all) {
     if (p.product_status_view?.product_main_status !== 1 || !isShoe(p) || EXCLUIR.test(p.product_name)) continue;
+    esperados += p.total_sku_count || (p.skus || []).length;
+    if ((p.skus || []).length < (p.total_sku_count || 0)) incompletos.push(`${p.product_name.slice(0, 40)} (${(p.skus || []).length}/${p.total_sku_count})`);
     const props = p.sale_properties || [];
     const colorProp = props.find(x => /color/i.test(x.name));
     const seen = {};
@@ -52,5 +69,6 @@
     });
     out.push([p.product_id, modeloDe(p.product_name), p.product_name.slice(0, 90), tipoDe(p), altP, colors.map(c => [c[0], c[1]]), skus]);
   }
-  return JSON.stringify({ v: 1, fecha: new Date().toISOString(), p: out });
+  if (incompletos.length) throw new Error(`TikTok no entregó todas las tallas de ${incompletos.length} productos: ` + incompletos.slice(0, 5).join('; '));
+  return JSON.stringify({ v: 2, fecha: new Date().toISOString(), esperados, p: out });
 })();

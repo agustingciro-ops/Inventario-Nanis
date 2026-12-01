@@ -49,7 +49,10 @@ async function sincronizar(texto){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)throw new Error("No hay sesión iniciada");
   const cat=JSON.parse(texto);
-  if(!cat||cat.v!==1||!Array.isArray(cat.p))throw new Error("El texto pegado no es un catálogo válido");
+  if(!cat||!Array.isArray(cat.p))throw new Error("El texto pegado no es un catálogo válido");
+  // Solo se acepta el catálogo del extraer-tiktok.js actual (v2), que trae TODAS las tallas.
+  // Una copia vieja del código (v1) traía solo una talla por producto y borraba las demás.
+  if(cat.v!==2)throw new Error("Catálogo de una versión vieja del código (solo trae 1 talla por producto). No se sincronizó nada. Usa sistema-de-tickets/extraer-tiktok.js del repo.");
   log(`Catálogo de TikTok del ${new Date(cat.fecha).toLocaleString("es")}: ${cat.p.length} productos.`);
   const ahora=new Date().toISOString();
   const productos=[],colores=[],skus=[];
@@ -58,6 +61,11 @@ async function sincronizar(texto){
     cols.forEach(([color,uri])=>colores.push({producto_id:id,color,uri,modelo}));
     ss.forEach(([sku_id,ci,talla,alt,stock])=>skus.push({sku_id,producto_id:id,color:cols[ci]?cols[ci][0]:"Único",talla,altura:alt||"",stock}));
   }
+  // Revisiones antes de tocar la base de datos: si algo no cuadra, no se cambia nada
+  if(skus.length!==cat.esperados)throw new Error(`El catálogo trae ${skus.length} variantes y TikTok dice que son ${cat.esperados}. No se sincronizó nada.`);
+  const tallas=new Set(skus.map(s=>s.talla).filter(Boolean));
+  if(productos.length>20&&tallas.size<4)throw new Error(`El catálogo solo trae las tallas ${[...tallas].join(", ")||"(ninguna)"}. Parece incompleto; no se sincronizó nada.`);
+  log(`Revisión OK: ${skus.length} variantes, tallas ${[...tallas].sort((a,b)=>parseFloat(a)-parseFloat(b)).join(", ")}.`);
   // 1. productos
   await chunks(productos,200,async c=>{const {error}=await sb.from("productos").upsert(c);if(error)throw error});
   const ids=productos.map(p=>p.id);
@@ -98,6 +106,7 @@ async function sincronizar(texto){
   let skusDb=[];for(let i=0;;i+=1000){const {data}=await sb.from("producto_skus").select("sku_id,producto_id").order("sku_id").range(i,i+999);skusDb=skusDb.concat(data||[]);if(!data||data.length<1000)break}
   skusDb=skusDb.filter(x=>ids.includes(x.producto_id));
   const borrar=(skusDb||[]).map(x=>x.sku_id).filter(x=>!skuIds.has(x));
+  if(borrar.length)log(`${borrar.length} variantes ya no existen en TikTok y se borran.`);
   await chunks(borrar,200,async c=>{await sb.from("producto_skus").delete().in("sku_id",c)});
   const conStock=skus.filter(s=>s.stock>0).length;
   const res={productos:productos.length,fotos_total:colores.length,fotos_subidas:ok,fotos_fallidas:fallas.length,skus:skus.length,skus_con_stock:conStock,inactivados:inactivar.length,segundos:Math.round((Date.now()-t0)/1000)};
