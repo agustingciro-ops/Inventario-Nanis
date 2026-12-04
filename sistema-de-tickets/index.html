@@ -369,6 +369,8 @@ const tallaNum=t=>{const n=parseFloat(String(t).replace(",","."));return isNaN(n
 // Agrupa la altura de TikTok en los 5 estilos de la tienda
 function estiloDe(pr,altura){
   if(pr.tipo==="Tenis"||/sneaker|tenis|trainer/i.test(pr.nombre))return "Tenis";
+  // Modelos cuyo nombre no dice la altura: se fija a mano
+  if(/^\s*hailey\b/i.test(pr.modelo||"")||/^\s*hailey\b/i.test(pr.nombre||""))return "6 cm";
   const a=String(altura||pr.altura||"");
   if(/flat/i.test(a))return "Flat";
   const n=parseFloat(a);
