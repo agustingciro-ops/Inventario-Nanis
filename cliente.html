@@ -185,7 +185,7 @@ h1{font-size:31px}h2{font-size:27px}
   <!-- 4 Modelos -->
   <section class="screen" id="s-modelo">
     <h2>Escoge tus sandalias</h2>
-    <p class="lead">Puedes escoger 1, 2 o 3. Toca para marcar o desmarcar.</p>
+    <p class="lead">Puedes escoger 1 o 2. Toca para marcar o desmarcar.</p>
     <div class="chosen" id="ch-modelo"></div>
     <div class="grid" id="models"></div>
   </section>
@@ -232,7 +232,7 @@ const WHATSAPP_NUMERO = '';           // Ej: '15635551234' (código de país + n
 const DATA_URL = 'index.html';        // El dashboard de inventario; esta página lee sus datos cada vez que se abre.
 const IMGBASE = 'https://p16-oec-general-useast5.ttcdn-us.com/tos-useast5-i-omjb5zjo8w-tx/';
 const img = (h,s=600)=> IMGBASE+h+'~tplv-fhlh96nyum-resize-jpeg:'+s+':'+s+'.jpeg';
-const MAX_PICKS = 3;
+const MAX_PICKS = 2;
 // Productos que NO se venden en el combo (se ocultan en esta página; el dashboard no cambia)
 const OCULTAR = [/^Mireyas 6cm/i];
 
@@ -354,7 +354,7 @@ function renderHeights(){
 }
 $('heights').onclick=e=>{const b=e.target.closest('[data-h]');if(!b||b.disabled)return;S.h=b.dataset.h;renderModels();show('s-modelo');};
 
-/* 3 → 4 : modelos (escoger 1, 2 o 3) */
+/* 3 → 4 : modelos (escoger 1 o 2) */
 function renderModels(){
   $('ch-modelo').innerHTML=`<span>Talla ${S.size}</span><span>${hLabel(S.h)}</span>`;
   const L=modelsFor(S.size,S.h).sort((a,b)=>a.pretty.localeCompare(b.pretty));
