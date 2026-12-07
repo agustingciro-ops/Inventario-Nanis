@@ -462,8 +462,7 @@ $('wa').onclick=async()=>{
     const b=await makeCard(); const f=new File([b],fileName(),{type:'image/png'});
     if(!WHATSAPP_NUMERO && navigator.canShare && navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return;}
   }catch(e){ if(e&&e.name==='AbortError')return; }
-  const links=PICKS.filter(p=>p.color.img).map(p=>img(p.color.img,600)).join('\n');
-  const url='https://wa.me/'+(WHATSAPP_NUMERO||'')+'?text='+encodeURIComponent(text+(links?'\n'+links:''));
+  const url='https://wa.me/'+(WHATSAPP_NUMERO||'')+'?text='+encodeURIComponent(text);
   window.open(url,'_blank','noopener');
 };
 
