@@ -223,8 +223,20 @@ let sb=null,tickets=[],notes=[],selected=null,filterStatus="",refFor=null,notesC
 
 function fillSelect(el,arr,first){el.innerHTML=(first?`<option value="">${first}</option>`:"")+arr.map(x=>`<option>${esc(x)}</option>`).join("")}
 fillSelect($("#fStatus"),STATUSES,"Todos los estados");fillSelect($("#fReason"),REASONS,"Todos los motivos");fillSelect($("#f_reason"),REASONS);
-// responsables posibles: quien inició sesión + todas las personas que ya aparecen en los tickets
-function owners(){const s=new Set([ME]);tickets.forEach(t=>{if(t.owner)s.add(t.owner);if(t.created_by)s.add(t.created_by)});s.delete("");return [...s].sort()}
+// responsables posibles: el equipo actual (usuarios de Supabase, tabla "equipo").
+// Si esa tabla todavía no existe, se usa lo de antes: quien inició sesión + las personas que aparecen en los tickets.
+let TEAM=null;
+function owners(){if(TEAM)return [...TEAM];const s=new Set([ME]);tickets.forEach(t=>{if(t.owner)s.add(t.owner);if(t.created_by)s.add(t.created_by)});s.delete("");return [...s].sort()}
+async function loadTeam(){
+  const {data,error}=await sb.from("equipo").select("email").order("email");
+  if(error){TEAM=null;return}
+  TEAM=data.map(r=>r.email);
+}
+// un usuario eliminado en Supabase que todavía tiene la página abierta
+async function checkStillInTeam(){
+  if(TEAM&&!TEAM.includes(ME.toLowerCase())){await sb.auth.signOut();showLogin();const m=$("#loginMsg");m.hidden=false;m.textContent="Tu usuario ya no tiene acceso al sistema de tickets. Habla con Agustín.";return false}
+  return true;
+}
 function refreshOwnerFilter(){const el=$("#fOwner"),v=el.value;fillSelect(el,owners(),"Todos los responsables");el.value=owners().includes(v)?v:""}
 
 /* ---------- render ---------- */
@@ -283,7 +295,7 @@ function renderDetail(){
      <div><button class="primary" id="btnReopen">Crear ticket nuevo para esta clienta</button></div></div>`:`
    <div class="grid3">
     <div class="field"><label for="dStatus">Estado</label><select id="dStatus">${STATUSES.map(s=>`<option ${s===t.status?"selected":""}>${s}</option>`).join("")}</select></div>
-    <div class="field"><label for="dOwner">Responsable</label><select id="dOwner">${owners().map(s=>`<option ${s===t.owner?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div class="field"><label for="dOwner">Responsable</label><select id="dOwner">${(owners().includes(t.owner)||!t.owner?"":`<option value="${esc(t.owner)}" selected>${esc(t.owner)} (ya no está en el equipo)</option>`)+owners().map(s=>`<option value="${esc(s)}" ${s===t.owner?"selected":""}>${esc(s)}</option>`).join("")}</select></div>
     <div class="field"><label for="dFollow">Próximo seguimiento</label><input type="date" id="dFollow" value="${esc(t.follow||"")}"></div>
    </div>`}
    <div class="notes"><b>Historial</b> <small style="color:var(--muted)">· las notas no se pueden editar ni borrar</small>
@@ -327,8 +339,9 @@ async function startApp(session){
   ME=session?.user?.email||"";$("#me").textContent=ME;
   if(started)return;started=true;
   $("#login").hidden=true;$("#app").hidden=false;$("#hright").hidden=false;
-  status("Cargando tickets…");await loadTickets();
+  status("Cargando tickets…");await loadTeam();if(!(await checkStillInTeam()))return;await loadTickets();
   sb.channel("cambios")
+    .on("postgres_changes",{event:"*",schema:"public",table:"equipo"},async()=>{await loadTeam();if(await checkStillInTeam()){refreshOwnerFilter();render()}})
     .on("postgres_changes",{event:"*",schema:"public",table:"tickets"},()=>loadTickets())
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"notes"},p=>{if(p.new?.ticket_id===selected)loadNotes(selected)})
     .subscribe();
