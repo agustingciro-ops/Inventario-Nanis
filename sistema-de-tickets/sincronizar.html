@@ -53,6 +53,9 @@ async function sincronizar(texto){
   // Solo se acepta el catálogo del extraer-tiktok.js actual (v2), que trae TODAS las tallas.
   // Una copia vieja del código (v1) traía solo una talla por producto y borraba las demás.
   if(cat.v!==2)throw new Error("Catálogo de una versión vieja del código (solo trae 1 talla por producto). No se sincronizó nada. Usa sistema-de-tickets/extraer-tiktok.js del repo.");
+  // Desde el 9 dic 2026 el inventario es el DISPONIBLE (bodega Davenport − bloqueado por pedidos/campañas/creadores).
+  // Un catálogo sin esa marca viene de una copia vieja del código y guardaría el stock físico: no se acepta.
+  if(cat.stock!=="disponible")throw new Error("El catálogo no trae el inventario disponible (código viejo). No se sincronizó nada. Usa sistema-de-tickets/extraer-tiktok.js del repo.");
   log(`Catálogo de TikTok del ${new Date(cat.fecha).toLocaleString("es")}: ${cat.p.length} productos.`);
   const ahora=new Date().toISOString();
   const productos=[],colores=[],skus=[];
