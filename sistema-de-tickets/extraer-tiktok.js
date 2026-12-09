@@ -24,20 +24,47 @@
     if (!(j.data.products || []).length) break;
   }
   if (all.length < total) throw new Error(`TikTok entregó ${all.length} de ${total} productos`);
-  // La lista de productos trae solo 1 SKU (1 talla) por producto: todas las tallas/colores se piden aparte
-  const SKUS = '/api/v1/product/local/product/skus/list?locale=en&language=en&aid=4068&app_name=i18n_ecom_shop&device_platform=web&tab_id=2&is_online_version=true&need_dt_warehouse=false&sku_fetch_condition=2&is_need_target_stock=true&product_id=';
-  const faltan = all.filter(p => (p.skus || []).length < (p.total_sku_count || 0));
-  let k = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    while (k < faltan.length) {
-      const p = faltan[k++];
-      const j = await pedir(SKUS + p.product_id + '&oec_seller_id=' + p.seller_id + '&seller_id=' + p.seller_id);
-      const s = Array.isArray(j.data) ? j.data : (j.data?.skus || []);
-      if (s.length) p.skus = s;
+  // La lista de productos trae solo 1 SKU (1 talla) por producto. Todas las tallas/colores y su inventario
+  // se leen de la lista de Manage stock (dic 2026: el endpoint product/skus/list dejó de responder).
+  // Inventario DISPONIBLE por SKU (regla desde 8 dic 2026, igual que el dashboard de inventario):
+  //   disponible = "Total in-stock quantity in Shop location Davenport" − "Locked quantity" (nunca menor que 0)
+  //   in-stock = unidades en bodega (sin backorder); Locked = withholding + campaign + creator (pares reservados o vendidos esperando envío)
+  // Se toma de la lista de Manage stock (la misma que usa TikTok en esa pantalla), página por página.
+  const STOCK = '/api/v1/product/stock/sku/list?locale=en&language=en&aid=4068&app_name=i18n_ecom_shop';
+  const pedirStock = async (page, intentos = 4) => {
+    for (let n = 1; ; n++) {
+      try {
+        const r = await fetch(STOCK, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ search_content: '', search_back_order_list: [], sort_type: [{ field: 4, type: 1 }], page, size: 50, is_need_toggle_status: false, time_interval_filter: 4, alert_value_filter: [], is_need_target_stock: true }) });
+        const j = JSON.parse(await r.text());
+        if (j.code === 0) return j;
+        if (n >= intentos) throw new Error('TikTok (Manage stock) respondió: ' + j.message);
+      } catch (e) { if (n >= intentos) throw e; }
+      await new Promise(r => setTimeout(r, 1500 * n));
     }
+  };
+  const disponible = {}, skusDe = {};
+  const leer = j => {
+    for (const s of j.skus || []) {
+      const w = (s.warehouse_stock_list || []).find(x => /davenport/i.test(x.warehouse_name || '')) || {};
+      const units = w.unit_inventories || [];
+      const enBodega = units.length
+        ? units.filter(u => (u.unit_meta?.unit_meta_types || []).includes(0)).reduce((a, u) => a + (u.total_quantity || 0), 0)
+        : (w.total_quantity || 0);
+      const bloqueado = (s.withholding_quantity || 0) + (s.campaign_quantity || 0) + (s.creator_quantity || 0);
+      disponible[s.sku_id] = Math.max(0, enBodega - bloqueado);
+      (skusDe[s.product_id] = skusDe[s.product_id] || []).push({ id: s.sku_id, properties: s.properties || [] });
+    }
+  };
+  const primera = await pedirStock(1);
+  leer(primera);
+  const paginas = Math.ceil((primera.total_sku_count || 0) / 50);
+  let pg = 2;
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (pg <= paginas) { const n = pg++; leer(await pedirStock(n)); }
   }));
+  for (const p of all) if (skusDe[p.product_id]) p.skus = skusDe[p.product_id];
   // Productos que no van en el buscador (ni fotos ni inventario)
-  const EXCLUIR = /myst?[ei]ry\s*box|surprise\s*combos?/i;
+  const EXCLUIR = /m[iy]st[ei]ry\s*box|surprise\s*combos?/i;
   const isShoe = p => (p.categories || []).some(c => /shoe|footwear|sandal|sneaker|flat|espadrille|heel|wedge|trainer/i.test(c.name));
   const tipoDe = p => (p.categories || []).some(c => /sneaker|trainer|walking/i.test(c.name)) ? 'Tenis' : 'Sandalia';
   const alturaDe = t => { const m = String(t).match(/(\d+(?:[.,]\d+)?)\s*cm/i); if (m) return m[1].replace(',', '.') + ' cm'; return /\bflats?\b/i.test(t) ? 'Flat' : ''; };
@@ -71,41 +98,6 @@
     out.push([p.product_id, modeloDe(p.product_name), p.product_name.slice(0, 90), tipoDe(p), altP, colors.map(c => [c[0], c[1]]), skus]);
   }
   if (incompletos.length) throw new Error(`TikTok no entregó todas las tallas de ${incompletos.length} productos: ` + incompletos.slice(0, 5).join('; '));
-  // Inventario DISPONIBLE por SKU (regla desde 8 dic 2026, igual que el dashboard de inventario):
-  //   disponible = "Total in-stock quantity in Shop location Davenport" − "Locked quantity" (nunca menor que 0)
-  //   in-stock = unidades en bodega (sin backorder); Locked = withholding + campaign + creator (pares reservados o vendidos esperando envío)
-  // Se toma de la lista de Manage stock (la misma que usa TikTok en esa pantalla), página por página.
-  const STOCK = '/api/v1/product/stock/sku/list?locale=en&language=en&aid=4068&app_name=i18n_ecom_shop';
-  const pedirStock = async (page, intentos = 4) => {
-    for (let n = 1; ; n++) {
-      try {
-        const r = await fetch(STOCK, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ search_content: '', search_back_order_list: [], sort_type: [{ field: 4, type: 1 }], page, size: 50, is_need_toggle_status: false, time_interval_filter: 4, alert_value_filter: [], is_need_target_stock: true }) });
-        const j = JSON.parse(await r.text());
-        if (j.code === 0) return j;
-        if (n >= intentos) throw new Error('TikTok (Manage stock) respondió: ' + j.message);
-      } catch (e) { if (n >= intentos) throw e; }
-      await new Promise(r => setTimeout(r, 1500 * n));
-    }
-  };
-  const disponible = {};
-  const leer = j => {
-    for (const s of j.skus || []) {
-      const w = (s.warehouse_stock_list || []).find(x => /davenport/i.test(x.warehouse_name || '')) || {};
-      const units = w.unit_inventories || [];
-      const enBodega = units.length
-        ? units.filter(u => (u.unit_meta?.unit_meta_types || []).includes(0)).reduce((a, u) => a + (u.total_quantity || 0), 0)
-        : (w.total_quantity || 0);
-      const bloqueado = (s.withholding_quantity || 0) + (s.campaign_quantity || 0) + (s.creator_quantity || 0);
-      disponible[s.sku_id] = Math.max(0, enBodega - bloqueado);
-    }
-  };
-  const primera = await pedirStock(1);
-  leer(primera);
-  const paginas = Math.ceil((primera.total_sku_count || 0) / 50);
-  let pg = 2;
-  await Promise.all(Array.from({ length: 2 }, async () => {
-    while (pg <= paginas) { const n = pg++; leer(await pedirStock(n)); }
-  }));
   const sinStock = [];
   for (const prod of out) for (const sku of prod[6]) {
     if (!(sku[0] in disponible)) sinStock.push(`${prod[1]} ${sku[2]}`); else sku[4] = disponible[sku[0]];
