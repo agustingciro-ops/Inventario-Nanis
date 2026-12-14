@@ -218,3 +218,9 @@ OTRAS PÁGINAS QUE USAN ESTAS VARIANTES (agregado el 4 dic 2026):
 - La página de clientas del Combo Navideño (cliente.html) lee este dashboard: si un producto cambia de variante aquí, allá cambia de altura solo.
 - El sistema de tickets (sistema-de-tickets/index.html, buscador de productos) calcula la altura por el nombre del producto. Si un modelo cambia de variante y su nombre no dice la altura (como Hailey), agregar la regla también en la función estiloDe de ese archivo. Hailey ya está fijada ahí como "6 cm".
 - Copia de respaldo de esta habilidad: habilidades/dashboard-inventario-nanis.md en el repo agustingciro-ops/Inventario-Nanis.
+
+
+REGLA DEL ESCÁNER (agregada el 14 dic 2026). Al regenerar el dashboard, conservar siempre el bloque "Modo escáner" del index.html (al final del script, funciones scanFind/showScan/scanFromHash, y el ajuste en go() que ignora "#codigo="):
+- Las etiquetas de código de barras traen el nombre del producto (ej. "Mireyas 6cm Multicolor").
+- Al escanear con la página al frente, o al abrir la página con #codigo=<nombre>, se muestra en grande el producto con todas sus tallas y cantidades disponibles.
+- En la computadora (Windows) corre escaner/Escaner Nanis.ahk (AutoHotkey v2), que detecta el escáner y abre la página con #codigo=.
