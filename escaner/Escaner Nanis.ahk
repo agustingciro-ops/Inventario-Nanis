@@ -17,7 +17,7 @@ TITULO := "Inventario Nanis"   ; título de la pestaña del inventario
 A_IconTip := "Escáner Nanis: escuchando"
 TrayTip "Listo. Acerca una etiqueta al escáner.", "Escáner Nanis", 1
 
-global buf := "", ultimo := 0, rapidos := 0, ignorar := false
+global buf := "", ultimo := 0, lentos := 0, finEnter := false, ignorar := false
 
 ih := InputHook("V")           ; V = no bloquea nada, solo escucha
 ih.KeyOpt("{Enter}{NumpadEnter}{Tab}", "N")
@@ -28,38 +28,48 @@ ih.Start()
 AlEscribir(ih, ch) {
     if (ch = "`r" || ch = "`n" || ch = "`t")
         return
-    Agregar(ch)
+    Agregar(ch, false)
 }
 
 AlTecla(ih, vk, sc) {
-    Agregar(" ")               ; un salto de línea dentro de la etiqueta cuenta como espacio
+    Agregar(" ", true)         ; Enter: fin de la lectura (o salto de línea dentro de la etiqueta)
 }
 
-; El escáner escribe muchísimo más rápido que una persona:
-; se junta todo lo que llega en ráfaga y, tras una pausa corta, se revisa.
-Agregar(ch) {
-    global buf, ultimo, rapidos, ignorar
+; Reloj de alta precisión, en milisegundos
+Ms() {
+    static f := 0
+    if !f
+        DllCall("QueryPerformanceFrequency", "Int64*", &f)
+    c := 0
+    DllCall("QueryPerformanceCounter", "Int64*", &c)
+    return c * 1000 / f
+}
+
+; El escáner escribe muchísimo más rápido que una persona y termina con Enter.
+; Solo cuenta como lectura: 5 o más caracteres, casi todos a menos de 35 ms
+; entre sí, y que lo último sea un Enter.
+Agregar(ch, esEnter) {
+    global buf, ultimo, lentos, finEnter, ignorar
     if ignorar
         return
-    ahora := A_TickCount
-    if (ahora - ultimo > 120) {
-        buf := "", rapidos := 0
-    } else {
-        rapidos += 1
-    }
+    ahora := Ms()
+    pausa := ahora - ultimo
     ultimo := ahora
+    if (pausa > 150) {
+        buf := "", lentos := 0
+    } else if (pausa > 35) {
+        lentos += 1
+    }
     buf .= ch
-    SetTimer Revisar, -200
+    finEnter := esEnter
+    SetTimer Revisar, -150
 }
 
 Revisar() {
-    global buf, rapidos, ignorar
+    global buf, lentos, finEnter, ignorar
     texto := Trim(RegExReplace(buf, "\s+", " "))
-    n := StrLen(buf)
-    esEscaner := (StrLen(texto) >= 3 && rapidos >= n * 0.6)
-    buf := "", rapidos := 0
-    if (StrLen(texto) >= 3)
-        Aviso((esEscaner ? "Escáner: " : "Teclado (no se busca): ") texto)
+    esEscaner := (finEnter && StrLen(texto) >= 5 && lentos <= 2)
+    buf := "", lentos := 0
     if !esEscaner
         return
     if WinActive(TITULO)       ; la página ya está al frente: ella misma lo muestra
@@ -80,11 +90,6 @@ Revisar() {
     } else {
         Run url                ; no está abierta: se abre en el navegador
     }
-}
-
-Aviso(t) {
-    ToolTip t
-    SetTimer () => ToolTip(), -4000
 }
 
 CodificarURL(s) {

@@ -521,18 +521,20 @@ function scanFind(txt){
   }
   window.showScan=show;
   ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('button'))close();});
-  /* El escáner escribe muy rápido: se junta lo que llega en ráfaga y, tras una pausa corta, se busca. */
-  let buf='',last=0,fast=0,startVal=null,timer=null;
+  /* El escáner escribe muchísimo más rápido que una persona y termina con Enter.
+     Solo cuenta como lectura: 5+ caracteres, casi todos a menos de 35 ms entre sí, y que termine en Enter. */
+  let buf='',last=0,slow=0,endEnter=false,startVal=null,timer=null;
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){close();return;}
     const isBreak=e.key==='Enter'||e.key==='Tab';
     if(!isBreak&&(e.key.length!==1||e.ctrlKey||e.metaKey||e.altKey))return;
-    const now=performance.now();
-    if(now-last>60){buf='';fast=0;startVal=document.activeElement===$('#q')?$('#q').value:null;}else fast++;
-    last=now;buf+=isBreak?' ':e.key;
-    if(isBreak&&buf.trim().length>=3&&fast>=2)e.preventDefault();
+    const now=performance.now(),gap=now-last;last=now;
+    if(gap>150){buf='';slow=0;startVal=document.activeElement===$('#q')?$('#q').value:null;}
+    else if(gap>35)slow++;
+    buf+=isBreak?' ':e.key;endEnter=isBreak;
+    if(isBreak&&buf.trim().length>=5&&slow<=2)e.preventDefault();
     clearTimeout(timer);timer=setTimeout(()=>{
-      const t=buf.trim(),n=buf.length,ok=t.length>=3&&fast>=n-2;buf='';fast=0;
+      const t=buf.trim(),ok=endEnter&&t.length>=5&&slow<=2;buf='';slow=0;
       if(!ok)return;
       if(startVal!==null){$('#q').value=startVal;search();}
       show(t);},150);
