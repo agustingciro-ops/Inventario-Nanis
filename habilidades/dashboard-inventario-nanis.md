@@ -224,3 +224,6 @@ REGLA DEL ESCÁNER (agregada el 14 dic 2026). Al regenerar el dashboard, conserv
 - Las etiquetas de código de barras traen el nombre del producto (ej. "Mireyas 6cm Multicolor").
 - Al escanear con la página al frente, o al abrir la página con #codigo=<nombre>, se muestra en grande el producto con todas sus tallas y cantidades disponibles.
 - En la computadora (Windows) corre escaner/Escaner Nanis.ahk (AutoHotkey v2): el escáner manda el prefijo "~" antes de cada lectura; el programa la atrapa (no se escribe en ninguna ventana) y abre la página con #codigo=. La página ignora "~" al inicio.
+
+
+REGLA DE LA BARRA DE BÚSQUEDA (agregada el 14 dic 2026). La búsqueda va en una barra fija ("Buscar producto o tallas", id="sbar") arriba de los botones, fuera de las secciones, para que se vea en todos los menús y se quede pegada arriba al bajar. Con Enter entiende tallas, variantes y consultas igual que la voz (ej. "flats talla 8", "tenis 6 7 8"); escribiendo un nombre muestra el producto con sus tallas. Tiene un botón ✕ para cerrar los resultados.

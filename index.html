@@ -47,6 +47,12 @@ h3.var{color:var(--red);font-size:22px;font-weight:800;margin:22px 0 8px;letter-
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,16,46,.6)}100%{box-shadow:0 0 0 14px rgba(200,16,46,0)}}
 input[type=search]{flex:1;min-width:0;width:100%;font-family:inherit;font-size:16px;padding:12px 14px;border:2px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)}
 #res .row{border-bottom:1px solid var(--bd)}
+.sbar{position:sticky;top:0;z-index:40;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin:12px 0 4px;box-shadow:0 4px 14px rgba(0,0,0,.10)}
+.sbar h2{font-size:16px;margin:0 0 8px}
+.sbar #vstat{font-size:12px}
+.sbar #res{max-height:55vh;overflow:auto}
+.sbar #res:empty{display:none}
+
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;margin-top:8px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .note{color:var(--mu);font-size:12px}
@@ -106,6 +112,20 @@ input[type=search]{flex:1;min-width:0;width:100%;font-family:inherit;font-size:1
 <header><h1>Inventario de calzado · Nanis Boutique</h1>
 <div class="sub" id="corte"></div></header>
 
+  <div id="sbar" class="sbar">
+    <h2>Buscar producto o tallas</h2>
+    <div class="srow">
+      <input type="search" id="q" placeholder="Producto o tallas: Luna · flats talla 8 · tenis 6 7 8 (Enter)" autocomplete="off">
+      <button id="clr" class="mic spk" type="button" aria-label="Cerrar resultados" title="Cerrar resultados" style="display:none;font-size:22px;font-weight:700">✕</button>
+      <button id="mic" class="mic" type="button" aria-label="Buscar por voz" title="Buscar por voz">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+      </button>
+      <button id="spk" class="mic spk" type="button" aria-label="Escuchar respuesta" title="Escuchar de nuevo la respuesta" style="display:none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
+    </div>
+    <div id="vstat" class="note" style="margin-top:6px">Escribe y pulsa Enter, o pulsa el micrófono y di, por ejemplo: «sandalias flats en talla 8», «tenis con tallas 6, 7 y 8», «Luna talla 7» o «chinas agotadas en talla 9».</div>
+    <div id="res"></div>
+  </div>
+
 <section id="home" class="view on">
   <div class="btns">
     <button data-go="q1">Tallas completas</button>
@@ -113,18 +133,6 @@ input[type=search]{flex:1;min-width:0;width:100%;font-family:inherit;font-size:1
     <button data-go="q3">Productos por talla</button>
     <button data-go="q4">Tallas 6, 7 y 8</button>
     <button data-go="all" style="grid-column:1/-1">Todos los productos</button>
-  </div>
-  <div class="card">
-    <h2>Buscar producto</h2>
-    <div class="srow">
-      <input type="search" id="q" placeholder="Escribe o pulsa el micrófono: Luna, Mireyas, W40…" autocomplete="off">
-      <button id="mic" class="mic" type="button" aria-label="Buscar por voz" title="Buscar por voz">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
-      </button>
-      <button id="spk" class="mic spk" type="button" aria-label="Escuchar respuesta" title="Escuchar de nuevo la respuesta" style="display:none"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
-    </div>
-    <div id="vstat" class="note" style="margin-top:6px">Pulsa el micrófono y di, por ejemplo: «sandalias flats en talla 8», «tenis con tallas 6, 7 y 8», «Luna talla 7» o «chinas agotadas en talla 9».</div>
-    <div id="res"></div>
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="charts">
@@ -208,6 +216,23 @@ function search(){
   return hits;
 }
 $('#q').addEventListener('input',search);
+
+(function(){const r=$('#res'),c=$('#clr');
+  const upd=()=>{c.style.display=r.innerHTML.trim()?'flex':'none';};
+  new MutationObserver(upd).observe(r,{childList:true,subtree:false});
+  c.addEventListener('click',()=>{r.innerHTML='';$('#q').value='';$('#vstat').textContent='Escribe y pulsa Enter, o pulsa el micrófono: «flats en talla 8», «tenis con tallas 6, 7 y 8», «Luna talla 7».';});
+})();
+/* Barra de búsqueda: con Enter entiende tallas, variantes y consultas (igual que la voz, sin hablar). */
+$('#q').addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.defaultPrevented)return;
+  const t=$('#q').value.trim(); if(!t)return;
+  const q=parseVoice(t);
+  if(!(q.sizes.length||q.intent||q.variant))return;
+  e.preventDefault();
+  const a=runQuery(q);
+  $('#vstat').innerHTML='<b>«'+esc(t)+'»</b> → '+esc(a);
+});
+
 
 /* ---------- Búsqueda por voz ---------- */
 const NUM={cinco:'5',seis:'6',siete:'7',ocho:'8',nueve:'9',diez:'10'};
