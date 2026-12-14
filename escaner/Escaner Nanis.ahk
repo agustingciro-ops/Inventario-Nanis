@@ -17,7 +17,8 @@ TITULO := "Inventario Nanis"   ; título de la pestaña del inventario
 A_IconTip := "Escáner Nanis: escuchando"
 TrayTip "Listo. Acerca una etiqueta al escáner.", "Escáner Nanis", 1
 
-global buf := "", ultimo := 0, lentos := 0, finEnter := false, ignorar := false
+global buf := "", ultimo := 0, suma := 0, pasos := 0, finEnter := false, ignorar := false
+REGISTRO := A_ScriptDir "\escaner-registro.txt"
 
 ih := InputHook("V")           ; V = no bloquea nada, solo escucha
 ih.KeyOpt("{Enter}{NumpadEnter}{Tab}", "N")
@@ -46,19 +47,19 @@ Ms() {
 }
 
 ; El escáner escribe muchísimo más rápido que una persona y termina con Enter.
-; Solo cuenta como lectura: 5 o más caracteres, casi todos a menos de 35 ms
-; entre sí, y que lo último sea un Enter.
+; Cuenta como lectura si termina en Enter y, en promedio, las letras llegan
+; a menos de 50 ms una de otra (una persona no puede escribir tan rápido).
 Agregar(ch, esEnter) {
-    global buf, ultimo, lentos, finEnter, ignorar
+    global buf, ultimo, suma, pasos, finEnter, ignorar
     if ignorar
         return
     ahora := Ms()
     pausa := ahora - ultimo
     ultimo := ahora
     if (pausa > 150) {
-        buf := "", lentos := 0
-    } else if (pausa > 35) {
-        lentos += 1
+        buf := "", suma := 0, pasos := 0
+    } else {
+        suma += pausa, pasos += 1
     }
     buf .= ch
     finEnter := esEnter
@@ -66,10 +67,15 @@ Agregar(ch, esEnter) {
 }
 
 Revisar() {
-    global buf, lentos, finEnter, ignorar
+    global buf, suma, pasos, finEnter, ignorar, REGISTRO
     texto := Trim(RegExReplace(buf, "\s+", " "))
-    esEscaner := (finEnter && StrLen(texto) >= 5 && lentos <= 2)
-    buf := "", lentos := 0
+    prom := pasos ? suma / pasos : 999
+    esEscaner := (finEnter && StrLen(texto) >= 3 && prom <= 50)
+    buf := "", suma := 0, pasos := 0
+    if (finEnter && StrLen(texto) >= 3) {
+        try FileAppend FormatTime(, "yyyy-MM-dd HH:mm:ss") " | promedio " Round(prom) " ms | "
+            . (esEscaner ? "ESCÁNER: " texto : "teclado (" StrLen(texto) " letras)") "`n", REGISTRO, "UTF-8"
+    }
     if !esEscaner
         return
     if WinActive(TITULO)       ; la página ya está al frente: ella misma lo muestra

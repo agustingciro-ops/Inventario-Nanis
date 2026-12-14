@@ -509,7 +509,7 @@ function scanFind(txt){
   let closeT=null;
   function close(){ov.classList.remove('on');clearTimeout(closeT);}
   function show(txt){
-    txt=String(txt).replace(/\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}(\s+\d{1,2}:\d{2}(:\d{2})?)?/g,' ').replace(/\s+/g,' ').trim(); if(!txt) return;
+    txt=String(txt).replace(/[~°]/g,' ').replace(/\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}(\s+\d{1,2}:\d{2}(:\d{2})?)?/g,' ').replace(/\s+/g,' ').trim(); if(!txt) return;
     const n=scanFind(txt);clearTimeout(closeT);
     if(!n){const sug=findHits(txt.split(' ')[0]).slice(0,6).map(([x])=>esc(x)).join(' · ');
       ov.innerHTML=`<div class="box"><div class="miss">«${esc(txt)}»</div><p class="meta">No hay pares disponibles de este producto en el corte de hoy (${esc(D.corte)}), o el nombre de la etiqueta no coincide con el inventario.${sug?'<br>Parecidos: '+sug:''}</p><div class="ft"><span>Escanea otra etiqueta o pulsa Esc</span><button type="button">Cerrar</button></div></div>`;}

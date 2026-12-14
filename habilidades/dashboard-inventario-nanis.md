@@ -223,4 +223,4 @@ OTRAS PÁGINAS QUE USAN ESTAS VARIANTES (agregado el 4 dic 2026):
 REGLA DEL ESCÁNER (agregada el 14 dic 2026). Al regenerar el dashboard, conservar siempre el bloque "Modo escáner" del index.html (al final del script, funciones scanFind/showScan/scanFromHash, y el ajuste en go() que ignora "#codigo="):
 - Las etiquetas de código de barras traen el nombre del producto (ej. "Mireyas 6cm Multicolor").
 - Al escanear con la página al frente, o al abrir la página con #codigo=<nombre>, se muestra en grande el producto con todas sus tallas y cantidades disponibles.
-- En la computadora (Windows) corre escaner/Escaner Nanis.ahk (AutoHotkey v2), que detecta el escáner y abre la página con #codigo=.
+- En la computadora (Windows) corre escaner/Escaner Nanis.ahk (AutoHotkey v2): el escáner manda el prefijo "~" antes de cada lectura; el programa la atrapa (no se escribe en ninguna ventana) y abre la página con #codigo=. La página ignora "~" al inicio.
