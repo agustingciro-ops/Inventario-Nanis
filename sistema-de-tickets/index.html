@@ -206,7 +206,7 @@ const SUPABASE_URL="https://mkioaykfhugkzhjmwnru.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1raW9heWtmaHVna3poam13bnJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxNjA2NzQsImV4cCI6MjEwOTczNjY3NH0.ru4gCHQD32CnXgvSVdB-YAg0kBuETftowTOHy8K9Eds";
 
 const STATUSES=["Abierto","En proceso","Esperando al cliente","Solucionado"];
-const REASONS=["Estado del pedido","Cambio de talla","Devolución","Producto dañado o equivocado","Otro"];
+const REASONS=["Estado del pedido","Cambio de talla","Devolución","Producto dañado o equivocado","Producto bajo pedido","Otro"];
 let ME=""; // correo de quien inició sesión: es quien crea, comenta y queda de responsable por defecto
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

@@ -9,7 +9,8 @@ create table if not exists public.tickets (
   model       text not null default '',
   size        text not null default '',
   color       text not null default '',
-  reason      text not null,
+  reason      text not null
+              constraint tickets_reason_check check (reason in ('Estado del pedido','Cambio de talla','Devolución','Producto dañado o equivocado','Producto bajo pedido','Otro')),
   owner       text not null default 'Carolina',
   follow      date,
   status      text not null default 'Abierto'
