@@ -50,6 +50,7 @@ main.wrap{max-width:1240px;margin:0 auto;padding-block:16px 40px}
 @media (max-width:820px){.toolbar{grid-template-columns:1fr 1fr}.toolbar #q{grid-column:1/-1}}
 .layout{display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:861px){#detail{position:sticky;top:calc(var(--hh,64px) + 12px);max-height:calc(100vh - var(--hh,64px) - 24px);overflow-y:auto;overscroll-behavior:contain}}
 .list{display:flex;flex-direction:column;gap:8px;min-width:0}
 .tk{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;width:100%;font-weight:400}
 .tk.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -504,5 +505,6 @@ else{
   sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>session?startApp(session):showLogin(),0)});
 }
 </script>
+<script>(function(){function f(){var h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')}addEventListener('resize',f);addEventListener('load',f);f()})();</script>
 </body>
 </html>
