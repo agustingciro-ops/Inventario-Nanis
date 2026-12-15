@@ -9,13 +9,13 @@
 <style>
 :root{
   --bg:#f5f3ee;--card:#ffffff;--ink:#1f211c;--muted:#6a6c63;--line:#e3e0d6;--soft:#efece4;
-  --accent:#3d6b4c;--accent-ink:#ffffff;--warn:#b4542a;
+  --accent:#3d6b4c;--accent-ink:#ffffff;--warn:#b4542a;--red:#d22b2b;
   --s1:#2f68a8;--s2:#a8731b;--s3:#7653b8;--s4:#2f7d4f;
   --display:"Fraunces",Georgia,serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme: dark){:root{
   --bg:#161714;--card:#1f201c;--ink:#ecebe5;--muted:#a2a399;--line:#34352f;--soft:#2a2b26;
-  --accent:#74b88a;--accent-ink:#0f1a13;--warn:#e98a5c;
+  --accent:#74b88a;--accent-ink:#0f1a13;--warn:#e98a5c;--red:#ff5c5c;
   --s1:#6aa6e6;--s2:#e0ae55;--s3:#ae97ea;--s4:#6cc48f;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -60,6 +60,10 @@ main.wrap{max-width:1240px;margin:0 auto;padding-block:16px 40px}
 .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;color:var(--card);white-space:nowrap}
 .st-0{background:var(--s1)}.st-1{background:var(--s2)}.st-2{background:var(--s3)}.st-3{background:var(--s4)}
 .due{color:var(--warn);font-weight:600}
+.tk.late{border-left:4px solid var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 25%,transparent)}
+.late-txt{color:var(--red);font-weight:700}
+.late-box{border:1px solid var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-weight:600}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
 .panel h2{margin:0;font:600 19px/1.2 var(--display)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -220,6 +224,7 @@ function status(m){$("#status").hidden=!m;$("#status").textContent=m||""}
 function ask(title,text,yes){return new Promise(res=>{const d=$("#dlgConfirm");$("#cTitle").textContent=title;$("#cText").textContent=text;$("#cYes").textContent=yes||"Confirmar";
   const done=v=>{d.close();res(v)};$("#cYes").onclick=()=>done(true);$("#cNo").onclick=()=>done(false);d.showModal()})}
 
+let lastNote={};
 let sb=null,tickets=[],notes=[],selected=null,filterStatus="",refFor=null,notesChan=null,started=false,mine=false;
 
 function fillSelect(el,arr,first){el.innerHTML=(first?`<option value="">${first}</option>`:"")+arr.map(x=>`<option>${esc(x)}</option>`).join("")}
@@ -242,6 +247,8 @@ function refreshOwnerFilter(){const el=$("#fOwner"),v=el.value;fillSelect(el,own
 
 /* ---------- render ---------- */
 const isDue=t=>t.status!=="Solucionado"&&t.follow&&t.follow<=localDay();
+// Vencido: la fecha de seguimiento ya pasó y nadie ha escrito una nota (no automática) desde ese día
+const isLate=t=>t.status!=="Solucionado"&&t.follow&&t.follow<localDay()&&!(lastNote[t.id]&&lastNote[t.id]>=t.follow);
 function filtered(){
   const q=$("#q").value.trim().toLowerCase(),st=$("#fStatus").value,rs=$("#fReason").value,ow=$("#fOwner").value;
   return tickets.filter(t=>(filterStatus==="__due"?isDue(t):(!filterStatus||t.status===filterStatus))&&(!st||t.status===st)&&(!rs||t.reason===rs)&&(!ow||t.owner===ow)&&(!mine||t.owner===ME)&&
@@ -256,12 +263,12 @@ function renderStats(){
 }
 function renderList(){
   if(!tickets.length){$("#list").innerHTML=`<div class="panel empty">Todavía no hay tickets.<br>Toca <b>+ Nuevo ticket</b> para registrar la primera clienta.</div>`;return}
-  const arr=filtered();
-  $("#list").innerHTML=arr.length?arr.map(t=>`<button class="tk ${selected===t.id?"sel":""}" data-id="${t.id}">
-    <div class="top"><span>${code(t.id)}${t.ref_id?" · viene de "+code(t.ref_id):""}</span><span class="pill st-${stIdx(t.status)}">${esc(t.status)}</span></div>
+  const arr=filtered().sort((a,b)=>{const la=isLate(a),lb=isLate(b);if(la!==lb)return la?-1:1;if(la)return a.follow.localeCompare(b.follow)||b.id-a.id;return b.id-a.id});
+  $("#list").innerHTML=arr.length?arr.map(t=>`<button class="tk ${selected===t.id?"sel":""} ${isLate(t)?"late":""}" data-id="${t.id}">
+    <div class="top"><span>${isLate(t)?'<span class="dot" title="Seguimiento vencido"></span>':""}${code(t.id)}${t.ref_id?" · viene de "+code(t.ref_id):""}</span><span class="pill st-${stIdx(t.status)}">${esc(t.status)}</span></div>
     <div class="name">${esc(t.name)}</div>
     <div class="meta">${esc(t.reason)}${t.model?" · "+esc([t.model,t.size&&"T"+t.size,t.color].filter(Boolean).join(" ")):""}</div>
-    <div class="meta">${esc(t.owner)} · ${fmt(t.created_at)}${isDue(t)?' · <span class="due">seguimiento pendiente</span>':""}</div></button>`).join("")
+    <div class="meta">${esc(t.owner)} · ${fmt(t.created_at)}${isLate(t)?` · <span class="late-txt">vencido desde ${esc(t.follow)}</span>`:isDue(t)?' · <span class="due">seguimiento pendiente</span>':""}</div></button>`).join("")
    :`<div class="panel empty">No hay tickets con esos filtros</div>`;
   document.querySelectorAll(".tk").forEach(el=>el.onclick=()=>selectTicket(+el.dataset.id));
 }
@@ -283,6 +290,7 @@ function renderDetail(){
   const draft=$("#dNote")?.value||"";
   $("#detail").innerHTML=`
    <div class="row" style="justify-content:space-between"><h2>${code(t.id)} · ${esc(t.name)}</h2><span class="pill st-${stIdx(t.status)}">${esc(t.status)}</span></div>
+   ${isLate(t)?`<div class="late-box"><span class="dot"></span>Seguimiento vencido desde ${esc(t.follow)}. Escribe una nota con la gestión para quitar la alerta.</div>`:""}
    <div class="kv">
     <div><span>WhatsApp</span>${esc(t.phone)} <button class="link" id="cpPhone" style="font-size:12px">copiar</button></div>
     <div><span>Orden TikTok</span>${esc(t.order_no)||"—"}</div>
@@ -317,7 +325,7 @@ function renderDetail(){
   $("#btnNote").onclick=async()=>{const v=$("#dNote").value.trim();if(!v)return;$("#btnNote").disabled=true;
     const {error}=await addNote(t.id,v,false);
     if(error){toast("No se guardó la nota. Inténtalo otra vez.");$("#btnNote").disabled=false;return}
-    $("#dNote").value="";loadNotes(t.id)};
+    $("#dNote").value="";await loadLastNotes();renderList();loadNotes(t.id)};
 }
 function render(){renderStats();renderList();renderDetail()}
 
@@ -334,7 +342,11 @@ async function change(t,patch,noteText){
 async function loadTickets(){
   const {data,error}=await sb.from("tickets").select("*").order("id",{ascending:false});
   if(error){status("No se pudieron cargar los tickets. Revisa tu conexión y recarga la página.");return}
-  status("");tickets=data;refreshOwnerFilter();render();
+  status("");tickets=data;await loadLastNotes();refreshOwnerFilter();render();
+}
+async function loadLastNotes(){
+  const {data,error}=await sb.from("notes").select("ticket_id,created_at").eq("sys",false);
+  if(error)return;const m={};data.forEach(n=>{const d=localDay(new Date(n.created_at));if(!m[n.ticket_id]||d>m[n.ticket_id])m[n.ticket_id]=d});lastNote=m;
 }
 async function startApp(session){
   ME=session?.user?.email||"";$("#me").textContent=ME;
@@ -344,7 +356,7 @@ async function startApp(session){
   sb.channel("cambios")
     .on("postgres_changes",{event:"*",schema:"public",table:"equipo"},async()=>{await loadTeam();if(await checkStillInTeam()){refreshOwnerFilter();render()}})
     .on("postgres_changes",{event:"*",schema:"public",table:"tickets"},()=>loadTickets())
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"notes"},p=>{if(p.new?.ticket_id===selected)loadNotes(selected)})
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"notes"},async p=>{await loadLastNotes();render();if(p.new?.ticket_id===selected)loadNotes(selected)})
     .subscribe();
 }
 function showLogin(){started=false;$("#app").hidden=true;$("#hright").hidden=true;$("#login").hidden=false;status("")}
