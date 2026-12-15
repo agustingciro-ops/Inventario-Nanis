@@ -15,6 +15,14 @@
 #SingleInstance Force
 SetTitleMatchMode 2
 
+; Programas como TikTok LIVE Studio corren "como administrador" y Windows no deja
+; que un programa normal escuche el teclado cuando ellos están al frente.
+; Por eso el escáner se inicia también como administrador.
+if !A_IsAdmin {
+    try Run '*RunAs "' A_AhkPath '" /restart "' A_ScriptFullPath '"'
+    ExitApp
+}
+
 PAGINA := "https://agustingciro-ops.github.io/Inventario-Nanis/"
 TITULO := "Inventario Nanis"   ; título de la pestaña del inventario
 
