@@ -70,6 +70,7 @@ Mily Denim
 CLARI cuando en "VARIANTE" tenga la palabra 6 cm 
 CRISTI cuando en "VARIANTE" tenga la palabra 6 CM
 Hailey (es sandalia de 6 cm; antes estaba en Plataformas)
+Bianca (es sandalia de 6 cm; antes estaba en 3CM)
 
 
 Variante "Chinas" son los siguientes 
@@ -155,7 +156,6 @@ TEDDY
 ZAFIRO
 
 Variante "3CM" son los siguientes 
-Bianca
 yezca
 Kenia cuando en "VARIANTE" tenga la palabra 3 cm
 
