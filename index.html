@@ -497,16 +497,32 @@ document.getElementById('spk').addEventListener('click',()=>{if(speechSynthesis.
 
 /* ---------- Modo escáner: la etiqueta trae el nombre del producto ---------- */
 const nk=s=>nz(s).replace(/[^a-z0-9]+/g,' ').trim();
+/* Sinónimos de la etiqueta (español ↔ nombre del inventario) */
+const SCAN_SYN={rojo:'red',roja:'red',rojos:'red',rojas:'red',blanco:'white',blanca:'white',blancos:'white',blancas:'white',
+ negro:'black',negra:'black',negros:'black',negras:'black',cafe:'brown',marron:'brown',chocolate:'brown',
+ rosa:'pink',rosado:'pink',rosada:'pink',fucsia:'pink',dorado:'gold',dorada:'gold',oro:'gold',plateado:'silver',plateada:'silver',plata:'silver',
+ azul:'blue',celeste:'sky',verde:'green',naranja:'orange',transparente:'transparent',crema:'beige',champana:'champagne',
+ flats:'flat',plana:'flat',planas:'flat',mireya:'mireyas',lila:'lavender',lavanda:'lavender',perla:'pearl',albaricoque:'apricot'};
+const SCAN_ALIAS={'Mireyas Flat Multicolor':'gold','Mireyas 6cm Multicolor':'dorado','Mireyas 6cm Azul':'verde'};
+const sa=n=>n+' '+(SCAN_ALIAS[n]||'');
 function scanFind(txt){
   const t=nk(txt); if(!t) return null;
   const all=Object.entries(D.items);
   let h=all.find(([n])=>nk(n)===t)||all.find(([n,i])=>nk(i.full)===t);
   if(h) return h[0];
-  const w=t.split(' ');
-  const has=(s,x)=>(' '+nk(s)+' ').includes(' '+x+' ');
-  let L=all.filter(([n])=>w.every(x=>has(n,x)));
-  if(!L.length) L=all.filter(([n,i])=>w.every(x=>has(n+' '+i.full,x)));
-  if(!L.length) return null;
+  const w=t.split(' ').filter(x=>x);
+  const sg=x=>x.length>3?x.replace(/(es|s)$/,''):x;
+  const alts=x=>{const s=new Set([x,sg(x)]);const y=SCAN_SYN[x]||SCAN_SYN[sg(x)];if(y){s.add(y);s.add(sg(y));}return s;};
+  const has=(s,x)=>{const ws=new Set(nk(s).split(' ').flatMap(z=>[z,sg(z)]));for(const a of alts(x))if(ws.has(a))return true;return false;};
+  const score=(s)=>w.filter(x=>has(s,x)).length;
+  let L=all.filter(([n])=>w.every(x=>has(sa(n),x)));
+  if(!L.length) L=all.filter(([n,i])=>w.every(x=>has(sa(n)+' '+i.full,x)));
+  if(!L.length){ /* casi todas las palabras: falta como mucho una (p. ej. una palabra extra de la etiqueta) */
+    const need=Math.max(2,w.length-1);
+    L=all.map(([n,i])=>[n,i,score(sa(n)+' '+i.full),score(sa(n))]).filter(x=>x[2]>=need&&x[3]>=1&&has(x[0]+' '+x[1].full,w[0]))
+      .sort((a,b)=>b[2]-a[2]||b[3]-a[3]||a[0].length-b[0].length).map(x=>[x[0],x[1]]);
+    if(!L.length) return null; return L[0][0];
+  }
   L.sort((a,b)=>a[0].length-b[0].length);
   return L[0][0];
 }
