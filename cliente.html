@@ -256,15 +256,15 @@ const colorEs=c=>c?(COLOR_ES[c.toLowerCase().trim()]||c):'';
 /* ===== Datos ===== */
 let D=null, MODELS=[];
 function heightOf(name,v){
-  if(v==='Mireyas') return /^Mireyas Flat/.test(name)?'flat':'6';
+  if(v==='Mireyas') return /^Mireyas Flat/.test(name)?'flat':/^Mireyas 3cm/.test(name)?'3':'6';
   return {Flats:'flat',Chinas:'flat','3CM':'3','6CM':'6',Plataformas:'plat',Tenis:'tenis'}[v]||null;
 }
 function split(name){
   let base=name,color=null,m;
   if(name.includes(' – ')){[base,color]=name.split(' – ');}
-  else if(m=name.match(/^(Mireyas (?:6cm|Flat)) (.+)$/)){base=m[1];color=m[2];}
+  else if(m=name.match(/^(Mireyas (?:6cm|3cm|Flat)) (.+)$/)){base=m[1];color=m[2];}
   else if(m=name.match(/^(Doris|Sol) (Gold|Red|Black|Silver)$/)){base=m[1];color=m[2];}
-  const pretty=base.replace(/\s+(Flats?|6cm|3cm|10cm|14cm)$/i,'').replace(/^Mireyas (6cm|Flat)$/,'Mireyas');
+  const pretty=base.replace(/\s+(Flats?|6cm|3cm|10cm|14cm)$/i,'').replace(/^Mireyas (6cm|3cm|Flat)$/,'Mireyas');
   return {base,color,pretty};
 }
 function buildModels(){
