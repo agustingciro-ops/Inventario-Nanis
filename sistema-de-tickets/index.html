@@ -388,7 +388,7 @@ $("#form").addEventListener("submit",async e=>{
 $("#btnClear").onclick=()=>{$("#q").value="";$("#fStatus").value="";$("#fReason").value="";$("#fOwner").value="";filterStatus="";mine=false;render()};
 
 /* ---------- buscador de productos ---------- */
-const FOTO_URL=p=>`${SUPABASE_URL}/storage/v1/object/public/fotos-de-productos/${p.split("/").map(encodeURIComponent).join("/")}`;
+const FOTO_URL=p=>/^https:/.test(p)?p:`${SUPABASE_URL}/storage/v1/object/public/fotos-de-productos/${p.split("/").map(encodeURIComponent).join("/")}`;
 const ESTILOS=["Flat","3 cm","6 cm","Plataformas","Tenis"];
 let cat=null,picked=[];
 const tallaNum=t=>{const n=parseFloat(String(t).replace(",","."));return isNaN(n)?999:n};
